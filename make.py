@@ -3,26 +3,40 @@
 # dependencies = ["numpy","scipy","shapely","opencv-python-headless","pillow"]
 # ///
 """Name -> 3D sticker logo video.
-  uv run make.py new <job folder> --name "message|from cats" [--handle @name]   start a job ("|" = new line)
+  uv run make.py new <job folder> --name "message|from cats" [--handle @name] [--who "the character"] [--example kitten]   start a job ("|" = new line)
   uv run make.py test <job>       small storyboard picture, about a minute. LOOK at it before rendering
   uv run make.py render <job>     full video -> <job>/logo.mp4
-  uv run make.py prompts <job>    print the picture prompts, to make your own kitten and objects
+  uv run make.py prompts <job>    write the picture prompts for your character to <job>/prompts
   uv run make.py letters [out]    picture of every letter shape
 Set BLENDER to the blender program if it is not found."""
-import argparse, glob, json, math, os, shutil, subprocess, sys, time
+import argparse, glob, json, math, os, random, shutil, subprocess, sys, time
 from pathlib import Path
 HERE=Path(__file__).resolve().parent; sys.path.insert(0,str(HERE))
-KIT="A tiny real baby kitten, pale peach-ginger tabby and cream-white, about four weeks old, very fluffy, oversized round head that is half of its total height, low wide-set ears with pink inside, very large round nearly black eyes set wide apart, pink nose, very short stubby legs with round paws. No clothes, no collar."
-BG="Cut-out photo for a die-cut sticker: the subject is alone on a flat pure white (#FFFFFF) background, no shadow, no floor line, no border, no text, white space on all sides. Soft frontal light. White fur is slightly creamy so it stands out from the background. Photorealistic, sharp, real fur, not a cartoon, not 3D."
-REF="The attached picture (main) shows the exact kitten to use: same animal, same coat pattern, same face, same proportions."
-PROMPTS={
- "main":f"Square image. {BG} {KIT} It stands facing the camera, mouth open in a small baby mew, head tilted a little, one front paw lifted as if waving hello.",
- "yarn":f"Square image. {BG} {REF} The kitten hugs a GIANT ball of pastel-pink wool yarn as big as itself. The ball is in front at the lower left, the kitten stands behind it to the right, front paws and chin on top. No loose yarn end.",
- "sit":f"Square image. {BG} {REF} The kitten sits upright, front paws together, looking into the lens, mouth open in a small mew, tail curled to one side, flat level bottom edge.",
- "blink":"Edit the attached picture (sit). Keep everything identical in position, size and fur. Change only the face: both eyes gently closed and the mouth closed in a small content smile.",
- "sleep":f"Square image. {BG} {REF} The kitten sleeps curled up like a warm bread bun, eyes closed, chin on paws.",
- "box":f"Square image. {BG} {REF} The kitten peeks out of a worn brown cardboard box without print: head and two front paws over the front edge.",
- "props":f"Landscape 3:2 image: SIX separate objects in a tidy 3 by 2 grid with wide white gaps, none touching. Top row: (1) a cream envelope with a red wax paw-print seal; (2) a pastel pink corded desk phone; (3) an open tin of sardines. Bottom row: (4) a red-and-white striped box of fries, no lettering; (5) a plush red heart pillow (this one also floats up at the end); (6) a glass milk bottle with a blue cap. {BG}"}
+BG="Art for a die-cut sticker: the subject is alone on a flat pure white (#FFFFFF) background, no shadow, no floor line, no border, no text, white space on all sides. White parts are slightly creamy so they stand out from the background."
+PHOTO="Photorealistic cut-out photo, soft frontal light, sharp, not a cartoon, not a 3D render."
+PROPS=["a cream envelope with a red wax seal","a pastel pink corded desk phone","a small potted plant","a red-and-white striped box of fries, no lettering","a plush red heart pillow","a glass milk bottle with a blue cap"]
+# what the name is written in -> the tool the character holds. "yarn" is a ball, everything else has a tip
+LINES={"yarn":None,"paint":"a giant paintbrush as long as its body, bristles dipped in paint of colour #{c}","icing":"a giant cone-shaped piping bag filled with cream of colour #{c}, metal nozzle at the thin end",
+ "neon":"a giant glowing marker pen of colour #{c}","pearls":"a giant magic wand as long as its body with one large shiny pearl at the thin end","metal":"a giant fountain pen of polished metal, colour #{c}",
+ "candy":"a giant round lollipop on a long white stick; the end of the stick is the writing tip and the candy is at the top","rainbow":"a giant chunky wax crayon with rainbow stripes, as long as its body"}
+def prompts(cfg):
+    """who = the character, style = how it is drawn, props = six objects; all three come from logo.json"""
+    who=cfg.get("who") or sys.exit("logo.json needs \"who\": one or two sentences about the character"); st=cfg.get("style") or PHOTO; pr=cfg.get("props") or PROPS
+    if len(pr)!=6: sys.exit("\"props\" needs exactly six objects")
+    ref="The FIRST attached picture shows the exact character to use: same face, same hair or coat, same clothes, same colours, same proportions, same picture style."
+    q=f"Generate a square image, 1254x1254. {BG} {st}"
+    line=cfg.get("line","yarn"); c=cfg.get("accent","F28FA8")
+    if line not in LINES: sys.exit(f"\"line\" must be one of: {', '.join(LINES)}")
+    tool=cfg.get("pen") or LINES[line]
+    return {
+     "main":f"{q} {who} Full body, standing, facing the viewer with a happy open mouth, head tilted a little, one hand (or front paw) raised, waving hello.",
+     **({"pen":f"{q} {ref} The character holds {tool.format(c=c)}. It writes with it like with a pen: the tool points diagonally down to the lower left, and its writing tip is the lowest and leftmost point of the whole picture. The character is at the upper right and holds the tool with both hands (or paws). Nothing else hangs below it. No drawn line, no drips."} if tool else
+     {"yarn":f"{q} {ref} The character hugs a GIANT ball of wool yarn as big as itself, yarn colour #{c}. The ball is in front at the lower left and fills about 60 percent of the width; the character stands behind it to the right, arms and chin resting on top. No loose yarn end."}),
+     "sit":f"{q} {ref} The character sits upright facing the viewer, compact pose, happy open mouth, flat level bottom edge, nothing hanging below it.",
+     "blink":"Edit the attached picture. Keep everything identical in position, size, clothes and style. Change only the face: both eyes gently closed and the mouth closed in a small content smile. Square image, same framing.",
+     "sleep":f"{q} {ref} The character naps curled up in a compact round shape, eyes closed, head on its arms.",
+     "box":f"{q} {ref} {cfg.get('box') or 'The character peeks out of a plain brown cardboard box without print: head and both hands (or paws) over the front edge.'}",
+     "props":f"Generate a landscape 3:2 image, 1536x1024: SIX separate objects in a tidy 3 by 2 grid with wide white gaps, each centered in its cell, none touching. Top row: (1) {pr[0]}; (2) {pr[1]}; (3) {pr[2]}. Bottom row: (4) {pr[3]}; (5) {pr[4]}; (6) {pr[5]}. {st} {BG}"}
 def blender():
     c=[os.environ.get("BLENDER"),shutil.which("blender"),"/Applications/Blender.app/Contents/MacOS/Blender",*sorted(glob.glob("C:/Program Files/Blender Foundation/Blender */blender.exe"),reverse=True)]
     for x in c:
@@ -54,7 +68,7 @@ def render(job,procs):
     print(f"{job/'logo.mp4'}  {(n-cut)/fps:.1f} s, rendered in {(time.time()-t)/60:.1f} min")
 def main():
     p=argparse.ArgumentParser(description=__doc__,formatter_class=argparse.RawDescriptionHelpFormatter); p.add_argument("cmd",choices=["new","test","render","prompts","letters"]); p.add_argument("job",nargs="?")
-    p.add_argument("--name"); p.add_argument("--handle",default=""); p.add_argument("--procs",type=int,default=3,help="Blender processes at once (about 2 GB of GPU memory each)")
+    p.add_argument("--name"); p.add_argument("--handle",default=""); p.add_argument("--who",default="",help="the character, in one or two sentences"); p.add_argument("--example",default="",help="use ready pictures from examples/, e.g. kitten"); p.add_argument("--line",choices=[*LINES,"random"],help="what the name is written in (needed for new); choose what fits the character"); p.add_argument("--procs",type=int,default=3,help="Blender processes at once (about 2 GB of GPU memory each)")
     a=p.parse_args()
     if a.cmd=="letters":
         import letters; f=a.job or "letters.png"; letters.picture(["abcdefghi","jklmnopqr","stuvwxyz","0123456789"],f); return print(f)
@@ -62,12 +76,19 @@ def main():
     job=Path(a.job).resolve()
     if a.cmd=="new":
         if not a.name: p.error("--name is needed")
+        a.line=a.line or ("yarn" if a.example else p.error(f"--line is needed: {', '.join(LINES)}. Choose what fits the character; yarn is for cats and knitted things"))
+        if a.line=="random":           # not yarn, and not what the neighbouring logos already use
+            used={json.loads(f.read_text(encoding="utf-8")).get("line","yarn") for f in job.parent.glob("*/logo.json")}; pool=[x for x in LINES if x!="yarn"]; a.line=random.choice([x for x in pool if x not in used] or pool); print("written in:",a.line)
         import letters; lines=[l.strip().lower() for l in a.name.split("|") if l.strip()]; letters.layout(lines)
         if (job/"logo.json").exists(): sys.exit(f"{job} already has a logo.json; edit it or pick a new folder")
-        shutil.copytree(HERE/"art",job/"art",dirs_exist_ok=True)
-        (job/"logo.json").write_text(json.dumps(dict(lines=lines,handle=a.handle,fps=60,size=[1920,1224],paper="F9E9E1",ink="3A2E2B",accent="F28FA8",skip_seconds=.66),indent=1),encoding="utf-8"); print(f"{job}: next, uv run make.py test \"{job}\"")
+        ex=HERE/"examples"/a.example
+        if a.example and not ex.is_dir(): sys.exit(f"no example {a.example!r}; there is: {', '.join(x.name for x in (HERE/'examples').iterdir())}")
+        (job/"art").mkdir(parents=True,exist_ok=True)
+        if a.example: shutil.copytree(ex,job/"art",dirs_exist_ok=True)
+        (job/"logo.json").write_text(json.dumps(dict(lines=lines,handle=a.handle,who=a.who,line=a.line,seed=random.randrange(10000),style=PHOTO,props=PROPS,fps=60,size=[1920,1224],paper="F9E9E1",ink="3A2E2B",accent="F28FA8",skip_seconds=.66),indent=1,ensure_ascii=False),encoding="utf-8"); print(f"{job}: next, uv run make.py {'test' if a.example else 'prompts'} \"{job}\"")
     elif a.cmd=="prompts":
-        for k,v in PROMPTS.items(): print(f"### art/{k}.png\n{v}\n")
+        out=job/"prompts"; out.mkdir(exist_ok=True)
+        for k,v in prompts(json.loads((job/"logo.json").read_text(encoding="utf-8"))).items(): (out/f"{k}.txt").write_text(v,encoding="utf-8"); print(f"### {k} -> art/{k}.png\n{v}\n")
     elif a.cmd=="test": test(job)
     else: render(job,max(1,a.procs))
 main()

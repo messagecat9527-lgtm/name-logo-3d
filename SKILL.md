@@ -1,6 +1,6 @@
 ---
 name: name-logo-3d
-description: Turn a name into a cute 3D logo video. Photo stickers of a kitten burst out, then the kitten writes the name in yarn and sits on the last letter. Headless Blender, no video AI. Use when the user says "turn my name into a logo", "3D logo video", "logo animation", "make the cat write <name>", "把名字做成 3D logo", "小猫写名字", or gives a name or handle and wants a logo clip.
+description: Turn a name into a cute 3D logo video. Stickers of a character burst out, then the character writes the name (in paint, pearls, candy, neon, metal, yarn...) and sits on the last letter. Works with any character (an avatar, a mascot, a pet, a product). Headless Blender, no video AI. Use when the user says "turn my name into a logo", "3D logo video", "logo animation", "make a name logo for a friend", "make my character write <name>", "把名字做成 3D logo", "给朋友做名字 logo", or gives a name or handle and wants a logo clip.
 ---
 
 # name-logo-3d
@@ -9,25 +9,57 @@ Needs [uv](https://docs.astral.sh/uv/), ffmpeg and Blender (tested with 5.2). A 
 
 ```bash
 cd <this skill folder>
-uv run make.py new  <job folder> --name "message|from cats" --handle @messagefromcats
+uv run make.py new    <job folder> --name "your|name" --handle @you --who "the character" --line paint
+uv run make.py prompts <job folder>   # picture prompts -> make the pictures -> <job folder>/art
 uv run make.py test   <job folder>    # storyboard.jpg, under a minute on a fast GPU
 uv run make.py render <job folder>    # logo.mp4, 1920x1224, 60 fps, no sound
 ```
 
-1. **new**: `|` starts a new line. Letters a-z and digits only, shown in lower case. Long names look best on two lines, with the shorter part first. `--handle` is the small line at the bottom and is optional.
+1. **new**: `|` starts a new line. Letters a-z and digits only, shown in lower case. Long names look best on two lines, with the shorter part first. `--handle` is the small line at the bottom and is optional. Its `@` is drawn as the X logo; for another site set `"handle_icon": "@"` in `logo.json` to keep the sign.
 2. **test**: open `storyboard.jpg` and look. The name must be easy to read, and nothing may be cut off or cover the letters. Never skip this.
-3. **render**: about 8 minutes on an RTX 5090. It runs 3 Blender processes; use `--procs 1` on a small GPU. For a quick draft set `"fps": 30, "size": [960, 612]` in `logo.json`.
+3. **render**: about 8 to 12 minutes on an RTX 5090. It runs 3 Blender processes; use `--procs 1` on a small GPU. For a quick draft set `"fps": 30, "size": [960, 612]` in `logo.json`.
 
-`logo.json` also holds the colours (`paper`, `ink`, `accent`) and `skip_seconds`, which cuts the empty start so the video cover is not blank.
+`logo.json` also holds the colours (`paper`, `ink`, `accent`) and `skip_seconds`, which cuts the empty start so the video cover is not blank. If the character hides the last letter (it happens with a low last letter such as r), add `"seat_shift": [0.44, 0.17]` (right, up, in letter units).
 
-## Use another animal or other objects
+## Pick the character first
 
-The kitten in `art/` is AI-made and is the default. To replace it, run `uv run make.py prompts <job>`, make the pictures with any image tool and save them in `<job>/art/` under the same names (png, jpg or webp).
+There is no default character. Never put in a cat or another animal unless the user asks for it.
 
-- `main` first. Attach it as the reference for every other pose, so it stays the same animal.
-- `yarn`: the ball must sit at the lower left with the animal behind it on the right, because the ball follows the pen.
+- **Logo for a person**: use the character from their own profile picture as it is: same face, hair, clothes, print and drawing style. Do not turn it into an animal or redesign it.
+- **The user has a mascot or pet**: use that picture.
+- **Nothing given**: ask. `--example kitten` copies ready pictures, for a quick try only.
+
+Fill in `logo.json`: `who` (the character), `style` (default is photo; for a drawn avatar write "same hand-drawn style as the attached picture"), `props` (six objects), `box` (optional, another idea for the fourth pose). Take `paper`, `ink`, `accent` and the props from the person's profile picture and banner.
+
+## Pick what the name is written in
+
+Not every logo is yarn. Choose something from the character's own world, and say in one line why. Do not repeat the last logo's choice.
+
+| `line` | Looks like | Tool in the character's hands | Fits |
+|---|---|---|---|
+| `paint` | glossy paint | giant paintbrush | artists, almost anybody |
+| `pearls` | a row of pearls | magic wand | elegant, jewellery, princess |
+| `metal` | polished metal in the accent colour | fountain pen | business, luxury, robots |
+| `candy` | slanted stripes | lollipop | sweet, playful, Christmas |
+| `rainbow` | soft rainbow | wax crayon | kids, joy |
+| `icing` | ridged cream | piping bag | food, bakers |
+| `neon` | glowing tube | marker pen | gaming, tech, night; set a dark `paper` and a light `ink` |
+| `yarn` | twisted wool | ball of wool | cats, knitting |
+
+- `--line random` picks one that is not yarn and not used by the other logos in the same folder.
+- **Add one idea of your own each time.** Set `pen` in `logo.json` to any tool with a thin end (a fishing rod, a rocket with a trail, a guitar, a wand), or invent the six `props` and the `box` pose from the person's posts and hobbies. Keep it to one or two ideas; the name must stay easy to read.
+- `line_color` changes the final colour. `seed` shuffles where the props fly and how they spin; `new` sets a random one, so every opening is different.
+
+## Make the pictures
+
+`uv run make.py prompts <job>` writes the prompts. Make them with any image tool and save them in `<job>/art/` under the same names (png, jpg or webp).
+
+- `main` first, with the profile picture as the reference. Then attach `main` as the first reference for every other pose, so it stays the same character.
+- `pen` (every line except yarn): the tool points to the lower left and its tip is the lowest, leftmost point. The script finds the tip by itself, so nothing may hang below it.
+- `yarn` (only for `yarn`): the ball sits at the lower left with the character behind it on the right. If both files exist, `pen` is used.
 - `blink` is an edit of `sit` with the eyes closed.
-- `props` is one 3x2 sheet. Number 5 (bottom middle) also floats up at the end, so a heart fits there.
+- `props` is one 3x2 sheet. Number 5 (bottom middle) also floats up at the end, so a heart, star or moon fits there.
+- The real profile picture fits as a printed instant photo in one props cell: paste it on a cream frame, not pure white, or the frame melts away.
 - The background must be plain white. There is no cut-out step: white melts into the sticker border.
 
 ## How it works
@@ -39,5 +71,5 @@ The kitten in `art/` is AI-made and is the default. To replace it, run `uv run m
 ## Traps
 
 - Without the overshoot (`back()`), the landing squash and the blink, it looks like a slideshow.
-- Do not add drawn cartoon stickers next to the photos. The mix looks wrong.
+- One style for everything: a drawn character needs drawn props, a photo character needs photo props. The mix looks wrong.
 - A letter that goes back over itself needs its pieces at slightly different heights (`j%3` in `build_line`), or pink and brown flicker.

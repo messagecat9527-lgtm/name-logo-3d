@@ -108,7 +108,7 @@ def layout(lines,pitch=2.55,gap=.42):
         for w in l.split():
             a,e,adv,seat=word(w,x,-n*pitch); st+=a; ex+=e; x+=adv+gap
         rows.append(st+ex)
-    # the last line must stick out to the right of the line above, so the kitten has room to sit
+    # the last line must stick out to the right of the line above, so the character has room to sit
     xs=lambda r:np.concatenate([p[:,0] for s in r for p in s])
     if len(rows)>1:
         d=max(0,xs(rows[-2]).max()+.95-seat[0]); half=d*.5

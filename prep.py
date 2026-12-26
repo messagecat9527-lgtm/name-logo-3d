@@ -14,9 +14,10 @@ def art(n):
     raise SystemExit(f"missing picture: {D/'art'/n}.png")
 def save(p,im): cv2.imencode(".png",im)[1].tofile(str(p))
 BORDER=.10; RIM=.075
+PEN=any((D/"art"/("pen"+e)).exists() for e in (".png",".jpg",".jpeg",".webp"))      # art/pen = a tool with a tip, art/yarn = a ball
 def cell(c,r): return (c/3,r/2)                                    # props = one 3x2 sheet of objects
 # name: (file, crop, world size of the longer side, puff)
-ST={"main":("main",None,3.7,.30),"yarn":("yarn",None,2.35,.24),"sit":("sit",None,2.55,.24),"sleep":("sleep",None,2.25,.24),"box":("box",None,2.2,.20),
+ST={"main":("main",None,3.7,.30),"yarn":("pen" if PEN else "yarn",None,2.35,.24),"sit":("sit",None,2.55,.24),"sleep":("sleep",None,2.25,.24),"box":("box",None,2.2,.20),
  "p1":("props",cell(0,0),1.9,.05),"p2":("props",cell(1,0),1.75,.16),"p3":("props",cell(2,0),1.9,.10),
  "p4":("props",cell(0,1),1.9,.14),"p5":("props",cell(1,1),1.45,.26),"p6":("props",cell(2,1),2.0,.16)}
 def big(p): return max(p.geoms,key=lambda g:g.area) if isinstance(p,MultiPolygon) else p
@@ -61,12 +62,12 @@ def photo(name,file,crop,size,puff):
     return dict(cx=cx,cy=cy,k=k)
 for n,a in ST.items(): photo(n,*a)
 # strokes and where everything goes. The camera sees about 13.4 x 8.5 units.
-S,seat,wh=letters.layout(CFG["lines"])
-TS=min(9.4/wh[0],5.5/wh[1],1.75); CAT=float(np.clip(.80*TS,.80,1.15)); CATH=2.76*CAT; HANDLE=bool(CFG.get("handle"))
+S,seat,wh=letters.layout(CFG["lines"]); _d=CFG.get("seat_shift",[0,0]); seat=(seat[0]+_d[0],seat[1]+_d[1])   # letter units: right, up
+TS=min(9.4/wh[0],5.5/wh[1],1.75); HERO=float(np.clip(.80*TS,.80,1.15)); HEROH=2.76*HERO; HANDLE=bool(CFG.get("handle"))
 seat=(seat[0]*TS,seat[1]*TS); W,H=wh[0]*TS/2,wh[1]*TS/2
-right=max(W,seat[0]+.35+1.0*CAT+.5); top=max(H-.5*TS+1.8*CAT/.9,seat[1]+CATH+.1); bottom=-H-(1.0 if HANDLE else 0)
-if top-bottom>7.9: k=7.9/(top-bottom); TS*=k; W*=k; H*=k; seat=(seat[0]*k,seat[1]*k); right=max(W,seat[0]+.35+CAT+.5); top=max(H-.5*TS+1.8*CAT/.9,seat[1]+CATH+.1); bottom=-H-(1.0 if HANDLE else 0)
-meta=dict(ts=TS,tx=(W-right)/2,ty=-(top+bottom)/2-.05,seat=seat,cat=CAT,half=[W,H],cfg=CFG)
+right=max(W,seat[0]+.35+1.0*HERO+.5); top=max(H-.5*TS+1.8*HERO/.9,seat[1]+HEROH+.1); bottom=-H-(1.0 if HANDLE else 0)
+if top-bottom>7.9: k=7.9/(top-bottom); TS*=k; W*=k; H*=k; seat=(seat[0]*k,seat[1]*k); right=max(W,seat[0]+.35+HERO+.5); top=max(H-.5*TS+1.8*HERO/.9,seat[1]+HEROH+.1); bottom=-H-(1.0 if HANDLE else 0)
+meta=dict(ts=TS,tx=(W-right)/2,ty=-(top+bottom)/2-.05,seat=seat,hero=HERO,half=[W,H],pen=PEN,cfg=CFG)
 np.savez(OUT/"strokes.npz",**{f"{i}_{j}":p for i,s in enumerate(S) for j,p in enumerate(s)})
 # lettering sticker for the opening
 k=min(3.9/wh[0],2.3/wh[1],.75); meta["mini"]=k
