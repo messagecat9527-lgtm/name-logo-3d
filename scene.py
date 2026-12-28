@@ -164,7 +164,10 @@ for kind in ("OPTIX","CUDA","HIP","METAL","ONEAPI"):              # first GPU ty
     if any(d.type==kind for d in pr.devices):
         for d in pr.devices: d.use=d.type==kind
         cy.device="GPU"; cy.denoising_use_gpu=True; break
-if a[-1]=="info": print("FRAMES",NF); sys.exit()
+if a[-1]=="info":                  # the clock and the left-right places, for sound.py
+    xs=[[float(np.vstack(st)[i][0]*TS+TX) for i in (0,-1)] for st in strokes]
+    json.dump(dict(fps=FPS,frames=NF,cut=round(CFG.get("skip_seconds",.66)*FPS)/FPS,pop=POP,hold=HOLD,spin=SPIN,write=WRITE,write_x=xs,land=LAND,handle=HANDLE,handle_x=[h[1]+TX for h in handle],heart=HEART,end=NF/FPS,outro=OUTRO,
+        stickers=[[v[0],v[4]] for v in LAY.values()],seat_x=M["seat"][0]+TX+.38*HERO),open(B/"timing.json","w")); print("FRAMES",NF); sys.exit()
 # ---------- animation
 def put(o,x,y,z,s=1,rx=0,ry=0,rz=0,sx=1,sy=1):
     on=bool(s>.004); o.hide_render=bool(not on)

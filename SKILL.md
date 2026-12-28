@@ -12,7 +12,8 @@ cd <this skill folder>
 uv run make.py new    <job folder> --name "your|name" --handle @you --who "the character" --line paint
 uv run make.py prompts <job folder>   # picture prompts -> make the pictures -> <job folder>/art
 uv run make.py test   <job folder>    # storyboard.jpg, under a minute on a fast GPU
-uv run make.py render <job folder>    # logo.mp4, 1920x1224, 60 fps, no sound
+uv run make.py render <job folder>    # logo.mp4, 1920x1224, 60 fps, with sound
+uv run make.py sound  <job folder>    # only the sound again, a few seconds, the picture stays
 ```
 
 1. **new**: `|` starts a new line. Letters a-z and digits only, shown in lower case. Long names look best on two lines, with the shorter part first. `--handle` is the small line at the bottom and is optional. Its `@` is drawn as the X logo; for another site set `"handle_icon": "@"` in `logo.json` to keep the sign.
@@ -50,6 +51,14 @@ Not every logo is yarn. Choose something from the character's own world, and say
 - **Add one idea of your own each time.** Set `pen` in `logo.json` to any tool with a thin end (a fishing rod, a rocket with a trail, a guitar, a wand), or invent the six `props` and the `box` pose from the person's posts and hobbies. Keep it to one or two ideas; the name must stay easy to read.
 - `line_color` changes the final colour. `seed` shuffles where the props fly and how they spin; `new` sets a random one, so every opening is different.
 
+## Sound
+
+`render` adds it by itself: a few pops, a soft writing sound, one chime on landing and two for the heart. Keep it that simple, quiet and smooth (soft attacks, nothing sticks out); layers and music were too much. It is made in code from the same clock as the picture, so it is always in step and there is nothing to license.
+
+- The writing sound follows `line` (paint = brush, metal = nib, neon = hum, pearls = beads, candy = glass, rainbow = crayon, icing = squish, yarn = soft). Own tool, own sound: set `write_sound` in `logo.json`, for example `pour` for a coffee pot or a teapot.
+- `"sound": false` makes a silent film, `"music": true` adds a music box, `"loudness"` is in LUFS (default -26, quiet). `seed` also changes the key.
+- An older logo without sound: `uv run make.py sound <job>`.
+
 ## Make the pictures
 
 `uv run make.py prompts <job>` writes the prompts. Make them with any image tool and save them in `<job>/art/` under the same names (png, jpg or webp).
@@ -66,7 +75,8 @@ Not every logo is yarn. Choose something from the character's own world, and say
 
 - `letters.py`: every letter is a hand-drawn centre line, not a font. Edit the points to change a shape, then check with `uv run make.py letters`.
 - `prep.py`: photo -> outline -> bigger outline (the white border) -> puffed 3D mesh. It also fits the text into the frame.
-- `scene.py`: works out every frame in plain Python, without keyframes. Timing is at the top.
+- `scene.py`: works out every frame in plain Python, without keyframes. Timing is at the top. Its `info` run writes the clock to `build/timing.json`.
+- `sound.py`: reads that clock and makes `sound.wav` with numpy. New movement in `scene.py`? Add its time to `timing.json` and a sound here.
 
 ## Traps
 

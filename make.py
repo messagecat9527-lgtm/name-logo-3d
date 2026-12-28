@@ -5,7 +5,8 @@
 """Name -> 3D sticker logo video.
   uv run make.py new <job folder> --name "message|from cats" [--handle @name] [--who "the character"] [--example kitten]   start a job ("|" = new line)
   uv run make.py test <job>       small storyboard picture, about a minute. LOOK at it before rendering
-  uv run make.py render <job>     full video -> <job>/logo.mp4
+  uv run make.py render <job>     full video with sound -> <job>/logo.mp4
+  uv run make.py sound <job>      only make the sound again and put it into the finished logo.mp4, a few seconds
   uv run make.py prompts <job>    write the picture prompts for your character to <job>/prompts
   uv run make.py letters [out]    picture of every letter shape
 Set BLENDER to the blender program if it is not found."""
@@ -50,7 +51,14 @@ def wait(ps):
     return o
 def prep(job):
     subprocess.run([sys.executable,str(HERE/"prep.py"),str(job)],check=True)
-    return int(wait([scene(job,"info")]).split("FRAMES")[1].split()[0])
+    return info(job)
+def info(job): return int(wait([scene(job,"info")]).split("FRAMES")[1].split()[0])
+def sound(job):
+    """sound.wav from the clock in build/timing.json, then into logo.mp4; the picture is copied, not encoded again"""
+    import sound as snd
+    v=job/"logo.mp4"; wav,kind=snd.build(job); tmp=job/"logo_with_sound.mp4"
+    subprocess.run(["ffmpeg","-v","error","-y","-i",str(v),"-i",str(wav),"-map","0:v:0","-map","1:a:0","-c:v","copy","-c:a","aac","-b:a","256k","-movflags","+faststart",str(tmp)],check=True)
+    os.replace(tmp,v); print(f"sound: {kind}, {wav}")
 def test(job):
     from PIL import Image
     n=prep(job); out=job/"test"; shutil.rmtree(out,ignore_errors=True); step=math.ceil(n/24); a=[(i*step+step//2,n,step*3) for i in range(3)]
@@ -65,9 +73,10 @@ def render(job,procs):
     if got!=n: sys.exit(f"only {got} of {n} frames")
     cfg=json.loads((job/"logo.json").read_text(encoding="utf-8")); fps=cfg.get("fps",60); cut=round(cfg.get("skip_seconds",.66)*fps)
     subprocess.run(["ffmpeg","-v","error","-y","-framerate",str(fps),"-start_number",str(cut),"-i",str(out/"f%05d.png"),"-c:v","libx264","-preset","slow","-crf","14","-pix_fmt","yuv420p","-vf","scale=out_color_matrix=bt709:out_range=tv","-colorspace","bt709","-color_primaries","bt709","-color_trc","bt709","-movflags","+faststart",str(job/"logo.mp4")],check=True)
+    if cfg.get("sound",True): sound(job)
     print(f"{job/'logo.mp4'}  {(n-cut)/fps:.1f} s, rendered in {(time.time()-t)/60:.1f} min")
 def main():
-    p=argparse.ArgumentParser(description=__doc__,formatter_class=argparse.RawDescriptionHelpFormatter); p.add_argument("cmd",choices=["new","test","render","prompts","letters"]); p.add_argument("job",nargs="?")
+    p=argparse.ArgumentParser(description=__doc__,formatter_class=argparse.RawDescriptionHelpFormatter); p.add_argument("cmd",choices=["new","test","render","sound","prompts","letters"]); p.add_argument("job",nargs="?")
     p.add_argument("--name"); p.add_argument("--handle",default=""); p.add_argument("--who",default="",help="the character, in one or two sentences"); p.add_argument("--example",default="",help="use ready pictures from examples/, e.g. kitten"); p.add_argument("--line",choices=[*LINES,"random"],help="what the name is written in (needed for new); choose what fits the character"); p.add_argument("--procs",type=int,default=3,help="Blender processes at once (about 2 GB of GPU memory each)")
     a=p.parse_args()
     if a.cmd=="letters":
@@ -90,5 +99,8 @@ def main():
         out=job/"prompts"; out.mkdir(exist_ok=True)
         for k,v in prompts(json.loads((job/"logo.json").read_text(encoding="utf-8"))).items(): (out/f"{k}.txt").write_text(v,encoding="utf-8"); print(f"### {k} -> art/{k}.png\n{v}\n")
     elif a.cmd=="test": test(job)
+    elif a.cmd=="sound":
+        if not (job/"logo.mp4").exists(): sys.exit("no logo.mp4 yet, run render first")
+        info(job); sound(job)
     else: render(job,max(1,a.procs))
 main()

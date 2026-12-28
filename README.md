@@ -25,6 +25,7 @@ As a Claude Code skill, clone it into `~/.claude/skills/name-logo-3d` and say: *
 - Letters a-z and digits. `|` starts a new line.
 - The `@` of your handle is drawn as the X logo. `"handle_icon": "@"` in `my-logo/logo.json` keeps the sign.
 - No video AI. Every frame is real 3D, rendered with Blender.
+- With sound: a few quiet pops, writing and chimes, made in code and in step with the picture. `"sound": false` in `my-logo/logo.json` turns it off.
 - The kitten is only an example. To use your own character, see [SKILL.md](SKILL.md).
 - Full quality takes about 8 to 12 minutes on an RTX 5090 and much longer without a GPU. For a quick draft set `"fps": 30, "size": [960, 612]` in `my-logo/logo.json`.
 - Tested on Windows. It should run on Mac and Linux, but nobody has tried yet.
